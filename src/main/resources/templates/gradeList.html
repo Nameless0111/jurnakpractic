@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <title>Список оценок</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    .search-section { background: #f5f5f5; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+    .form-section { background: #e8f4f8; padding: 15px; margin-bottom: 20px; border-radius: 5px; }
+    .pagination { text-align: center; margin: 20px 0; }
+    .pagination a, .pagination span { margin: 0 5px; padding: 5px 10px; text-decoration: none; border: 1px solid #ddd; }
+    .pagination .current { background: #007bff; color: white; }
+    .bulk-actions { background: #fff3cd; padding: 10px; margin: 10px 0; border-radius: 5px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background-color: #f2f2f2; }
+  </style>
+</head>
+<body>
+<h1>Список оценок</h1>
+
+<!-- Поиск и фильтрация -->
+<div class="search-section">
+  <h3>Поиск и фильтрация</h3>
+  <form method="get" action="/grades">
+    <input type="text" name="search" th:value="${search}" placeholder="Введите поисковый запрос">
+    <select name="searchType">
+      <option value="">Выберите тип поиска</option>
+      <option value="studentId" th:selected="${searchType == 'studentId'}">По ID студента</option>
+      <option value="subjectId" th:selected="${searchType == 'subjectId'}">По ID предмета</option>
+      <option value="grade" th:selected="${searchType == 'grade'}">По оценке</option>
+      <option value="date" th:selected="${searchType == 'date'}">По дате</option>
+    </select>
+    <button type="submit">Поиск</button>
+    <a href="/grades">Сбросить</a>
+  </form>
+</div>
+
+<!-- Добавление оценки -->
+<div class="form-section">
+  <h3>Добавить оценку</h3>
+  <form action="/grades/add" method="post">
+    <input type="number" name="studentId" placeholder="ID студента" required>
+    <input type="number" name="subjectId" placeholder="ID предмета" required>
+    <input type="number" name="grade" placeholder="Оценка (1-5)" min="1" max="5" required>
+    <input type="date" name="date" required>
+    <button type="submit">Добавить оценку</button>
+  </form>
+</div>
+
+<!-- Множественные действия -->
+<div class="bulk-actions">
+  <h3>Множественные действия</h3>
+  <form id="bulkForm" method="post">
+    <input type="text" id="selectedIds" name="ids" placeholder="Введите ID через запятую (например: 1,2,3)" style="width: 300px;">
+    <button type="submit" formaction="/grades/bulk-delete">Логически удалить</button>
+  </form>
+</div>
+
+<h2>Все оценки (всего: <span th:text="${totalCount}"></span>):</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>ID</th>
+      <th>ID студента</th>
+      <th>ID предмета</th>
+      <th>Оценка</th>
+      <th>Дата</th>
+      <th>Действия</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr th:each="grade : ${grades}">
+      <td th:text="${grade.id}"></td>
+      <td th:text="${grade.studentId}"></td>
+      <td th:text="${grade.subjectId}"></td>
+      <td th:text="${grade.grade}"></td>
+      <td th:text="${grade.date}"></td>
+      <td>
+        <form action="/grades/update" method="post" style="display:inline;">
+          <input type="hidden" name="id" th:value="${grade.id}"/>
+          <input type="number" name="studentId" th:value="${grade.studentId}" required/>
+          <input type="number" name="subjectId" th:value="${grade.subjectId}" required/>
+          <input type="number" name="grade" th:value="${grade.grade}" min="1" max="5" required/>
+          <input type="date" name="date" th:value="${grade.date}" required/>
+          <button type="submit">Обновить</button>
+        </form>
+        <form action="/grades/logical-delete" method="post" style="display:inline;">
+          <input type="hidden" name="id" th:value="${grade.id}"/>
+          <button type="submit" style="background: orange;">Логически удалить</button>
+        </form>
+        <form action="/grades/delete" method="post" style="display:inline;">
+          <input type="hidden" name="id" th:value="${grade.id}"/>
+          <button type="submit" style="background: red; color: white;">Физически удалить</button>
+        </form>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+<!-- Пагинация -->
+<div class="pagination" th:if="${totalPages > 1}">
+  <span th:if="${currentPage > 0}">
+    <a th:href="@{/grades(page=${currentPage - 1}, size=10, search=${search}, searchType=${searchType})}">Предыдущая</a>
+  </span>
+  
+  <span th:each="page : ${#numbers.sequence(0, totalPages - 1)}" th:if="${page >= currentPage - 2 and page <= currentPage + 2}">
+    <a th:if="${page != currentPage}" 
+       th:href="@{/grades(page=${page}, size=10, search=${search}, searchType=${searchType})}" 
+       th:text="${page + 1}"></a>
+    <span th:if="${page == currentPage}" class="current" th:text="${page + 1}"></span>
+  </span>
+  
+  <span th:if="${currentPage < totalPages - 1}">
+    <a th:href="@{/grades(page=${currentPage + 1}, size=10, search=${search}, searchType=${searchType})}">Следующая</a>
+  </span>
+</div>
+
+<div style="text-align: center; margin-top: 20px;">
+  <p>Страница <span th:text="${currentPage + 1}"></span> из <span th:text="${totalPages}"></span></p>
+</div>
+
+<div style="text-align: center; margin-top: 20px;">
+  <a href="/students">Перейти к студентам</a> | 
+  <a href="/subjects">Перейти к предметам</a>
+</div>
+</body>
+</html>
